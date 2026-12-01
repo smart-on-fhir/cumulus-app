@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react"
-import type { ViewAction }                  from "."
-import { getFilterParams, validateData }    from "./chartData"
-import { SurvivalData }                     from "./Charts/kaplanMeier"
-import { CUMULUS__NONE }                    from "./config"
-import { fetchChartData }                   from "../../backend"
-import { DataPackage }                      from "../../Aggregator"
-import { app }                              from "../../types"
+import { useCallback, useEffect, useState }                 from "react"
+import type { ViewAction }                                  from "."
+import { escapeFilterValue, getFilterParams, validateData } from "./chartData"
+import { SurvivalData }                                     from "./Charts/kaplanMeier"
+import { CUMULUS__NONE }                                    from "./config"
+import { fetchChartData }                                   from "../../backend"
+import { DataPackage }                                      from "../../Aggregator"
+import { app }                                              from "../../types"
 
 
 /**
@@ -195,7 +195,7 @@ export async function fetchViewData({
                 dataPackage,
                 column    : viewColumnName,
                 stratifier: stratifierName,
-                filters   : [...filterParams, `${statusColumnName}:strEq:${eventValue}`],
+                filters   : [...filterParams, `${statusColumnName}:strEq:${escapeFilterValue(eventValue)}`],
                 label     : "Chart Survival Events",
                 signal
             }),
@@ -206,7 +206,7 @@ export async function fetchViewData({
                 stratifier: stratifierName,
                 filters   : [
                     ...filterParams,
-                    `${statusColumnName}:strNotEq:${eventValue}`,
+                    `${statusColumnName}:strNotEq:${escapeFilterValue(eventValue)}`,
                     `${statusColumnName}:strNotEq:${CUMULUS__NONE}`
                 ],
                 label     : "Chart Survival Censored",

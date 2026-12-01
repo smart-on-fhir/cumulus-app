@@ -96,6 +96,15 @@ export function validateData(data: any, { column, stratifier }: { column: string
 }
 
 /**
+ * Escapes the characters that separate filter conditions (`,`) and their parts
+ * (`:`), and `%` itself, so that any value can be sent. The backend reads them
+ * back (see backend/filterValues.ts).
+ */
+export function escapeFilterValue(value: unknown): string {
+    return String(value).replace(/[%,:]/g, c => encodeURIComponent(c))
+}
+
+/**
  * Converts the filters into the filter parameters of a data request. Filters
  * joined with "or" go into one comma-separated parameter, and each "and"
  * starts a new one. Incomplete filters are skipped.
@@ -128,7 +137,7 @@ export function getFilterParams(filters: app.Filter[]): string[] {
 
         const parts: any[] = [left, operator]
         if (!NO_VALUE_OPERATORS.includes(operator)) {
-            parts.push(right.value)
+            parts.push(escapeFilterValue(right.value))
         }
 
         chain.push(parts.join(":"))

@@ -1,4 +1,4 @@
-import { getFilterParams, hasRanges, isTurbo, validateData } from "./chartData"
+import { escapeFilterValue, getFilterParams, hasRanges, isTurbo, validateData } from "./chartData"
 import { TURBO_THRESHOLD }                   from "./config"
 import { app }                               from "../../types"
 
@@ -169,5 +169,19 @@ describe("getFilterParams", () => {
 
     it ("ignores the join of the first filter", () => {
         expect(getFilterParams([filter("age", "gt", 5, "or")])).toEqual(["age:gt:5"])
+    })
+
+    it ("escapes commas, colons and percent signs in values", () => {
+        expect(getFilterParams([
+            filter("med", "strEq", "aspirin (aspirin 81 mg oral tablet, chewable)"),
+            filter("ratio", "strEq", "1:2 50%", "or")
+        ])).toEqual(["med:strEq:aspirin (aspirin 81 mg oral tablet%2C chewable),ratio:strEq:1%3A2 50%25"])
+    })
+})
+
+describe("escapeFilterValue", () => {
+    it ("escapes only %, comma and colon", () => {
+        expect(escapeFilterValue("a,b:c%d (e) f+g")).toEqual("a%2Cb%3Ac%25d (e) f+g")
+        expect(escapeFilterValue(5)).toEqual("5")
     })
 })
