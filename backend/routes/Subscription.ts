@@ -314,8 +314,12 @@ function getPkgData(packageId: string) {
             query.append("filter", filter)
         }
 
+        // The exact path sent, and the filters as the aggregator will read them
+        const path = `/data-packages/${packageId}/chart?${query}`
+        logger.debug("Aggregator chart request: %s filters: %s", path, JSON.stringify(query.getAll("filter")))
+
         try {
-            var { response, body } = await request(`/data-packages/${packageId}/chart?${query}`)
+            var { response, body } = await request(path)
         } catch (ex) {
             console.error("====>", ex)
             throw ex
