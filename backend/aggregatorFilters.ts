@@ -1,4 +1,5 @@
-import { BadRequest } from "./errors"
+import { BadRequest }                              from "./errors"
+import { escapeFilterValue, parseFilterCondition } from "./filterValues"
 
 /**
  * The most filter groups a single aggregator request may contain. The number of
@@ -25,12 +26,16 @@ export const MAX_AGGREGATOR_FILTER_GROUPS = 100
  *
  * Filters that only use AND come out as a single group.
  *
+ * Values are sent escaped (see filterValues.ts): the aggregator decodes each
+ * part after splitting (`urllib.parse.unquote`, since 2026-11-25). Values that
+ * come unescaped, from older links, are escaped here.
+ *
  * @param filters The dashboard `filter` params, each one an OR chain
  * @returns The aggregator `filter` params, each one an AND group
  */
 export function toAggregatorFilters(filters: string[]): string[] {
     const chains = filters
-        .map(filter => filter.split(",").filter(Boolean))
+        .map(filter => filter.split(",").filter(Boolean).map(toAggregatorCondition))
         .filter(chain => chain.length > 0)
 
     if (!chains.length) {
@@ -56,4 +61,9 @@ export function toAggregatorFilters(filters: string[]): string[] {
     }
 
     return groups.map(group => group.join(","))
+}
+
+function toAggregatorCondition(condition: string): string {
+    const { column, operator, value } = parseFilterCondition(condition)
+    return value === undefined ? condition : `${column}:${operator}:${escapeFilterValue(value)}`
 }

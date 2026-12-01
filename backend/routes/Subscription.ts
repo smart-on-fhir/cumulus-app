@@ -18,6 +18,7 @@ import { version as pkgVersion }                                from "../../pack
 import { DATA_TYPES }                                           from "../DataManager/dataTypes"
 import { request }                                              from "../aggregator"
 import { toAggregatorFilters }                                  from "../aggregatorFilters"
+import { parseFilterCondition }                                 from "../filterValues"
 
 
 export const router: Router = express.Router({ mergeParams: true });
@@ -404,12 +405,11 @@ router.get("/:id/api", async (req: AppRequest, res: Response) => {
 
     filtersParams.forEach(f => {
         f.split(/\s*,\s*/).filter(Boolean).forEach((cond, i) => {
-            const parts = cond.split(":");
-            if (parts.length < 2) {
+            if (cond.split(":").length < 2) {
                 throw new BadRequest("Each filter must have at least 2 parts");
             }
             
-            const [column, operator, right] = parts;
+            const { column, operator, value: right } = parseFilterCondition(cond);
 
             if (!right && !filtersWithoutParams.includes(operator)) {
                 throw new BadRequest(`Missing filter value for "${cond}"`);
