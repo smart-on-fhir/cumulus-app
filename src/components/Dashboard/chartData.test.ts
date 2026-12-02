@@ -124,7 +124,7 @@ describe("validateData", () => {
 
 describe("getFilterParams", () => {
 
-    function filter(left: string, operator: string, value?: string | number, join: "and" | "or" = "and"): app.Filter {
+    function filter(left: string, operator: string, value?: string | number | string[], join: "and" | "or" = "and"): app.Filter {
         return { left, operator, negated: false, right: { type: "value", value }, join }
     }
 
@@ -169,6 +169,35 @@ describe("getFilterParams", () => {
 
     it ("ignores the join of the first filter", () => {
         expect(getFilterParams([filter("age", "gt", 5, "or")])).toEqual(["age:gt:5"])
+    })
+
+    it ("sends Is one of as an OR chain of equals", () => {
+        expect(getFilterParams([
+            filter("med", "strIn", ["a", "b,c"]),
+            filter("age", "gt", 5, "and")
+        ])).toEqual(["med:strEq:a,med:strEq:b%2Cc", "age:gt:5"])
+    })
+
+    it ("sends Not: Is one of as AND-ed not equals", () => {
+        expect(getFilterParams([filter("med", "strNotIn", ["a", "b"])])).toEqual(["med:strNotEq:a", "med:strNotEq:b"])
+    })
+
+    it ("ORs Not: Is one of with other filters", () => {
+        // age > 5 OR (med != a AND med != b)  ->  (age > 5 OR med != a) AND (age > 5 OR med != b)
+        expect(getFilterParams([
+            filter("age", "gt", 5),
+            filter("med", "strNotIn", ["a", "b"], "or"),
+            filter("sex", "strEq", "f", "or")
+        ])).toEqual(["age:gt:5,med:strNotEq:a,sex:strEq:f", "age:gt:5,med:strNotEq:b,sex:strEq:f"])
+    })
+
+    it ("skips list filters with nothing selected", () => {
+        expect(getFilterParams([
+            filter("med", "strIn", []),
+            filter("med", "strIn", [""]),
+            filter("med", "strNotIn"),
+            filter("age", "gt", 5)
+        ])).toEqual(["age:gt:5"])
     })
 
     it ("escapes commas, colons and percent signs in values", () => {

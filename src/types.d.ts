@@ -309,7 +309,8 @@ export declare module app {
         negated: boolean
         right: {
             type : "column" | "value"
-            value?: string | number | Date | null
+            /** A list for the LIST_OPERATORS */
+            value?: string | number | Date | null | string[]
         },
         join: "and" | "or"
     }

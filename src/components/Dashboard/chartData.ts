@@ -1,6 +1,6 @@
-import { app }                                 from "../../types"
-import { assert }                              from "../../utils"
-import { NO_VALUE_OPERATORS, TURBO_THRESHOLD } from "./config"
+import { app }                                                 from "../../types"
+import { assert }                                              from "../../utils"
+import { LIST_OPERATORS, NO_VALUE_OPERATORS, TURBO_THRESHOLD } from "./config"
 
 
 export function isTurbo(primaryData: app.ServerResponses.DataResponse, secondaryData?: app.ServerResponses.StratifiedDataResponse | null) {
@@ -108,42 +108,67 @@ export function escapeFilterValue(value: unknown): string {
  * Converts the filters into the filter parameters of a data request. Filters
  * joined with "or" go into one comma-separated parameter, and each "and"
  * starts a new one. Incomplete filters are skipped.
+ *
+ * Each filter becomes a list of OR chains that must all be true (one for most
+ * filters, one per value for "Not: Is one of"). Filters joined with "or" are
+ * combined by joining every chain of one with every chain of the other:
+ *
+ *     a OR (b AND c)  ->  (a OR b) AND (a OR c)
  */
 export function getFilterParams(filters: app.Filter[]): string[] {
-    const filterParams: string[] = []
-    let chain: string[] = [];
+    const chains: string[][] = []
+    let group: string[][] = []
+
     filters.forEach(filter => {
-        const { left, operator, right, join } = filter
-        
-        // incomplete filter - column not selected yet
-        if (!left) {
+        const filterChains = getFilterChains(filter)
+        if (!filterChains) {
             return
         }
 
-        // incomplete filter - operator not selected yet
-        if (!operator) {
-            return
+        if (filter.join === "and" && group.length) {
+            chains.push(...group)
+            group = []
         }
 
-        // incomplete filter - right.value required but empty
-        if (!NO_VALUE_OPERATORS.includes(operator) && (right.value === undefined || right.value === "")) {
-            return;
-        }
-
-        if (join === "and" && chain.length) {
-            filterParams.push(chain.join(","))
-            chain = []
-        }
-
-        const parts: any[] = [left, operator]
-        if (!NO_VALUE_OPERATORS.includes(operator)) {
-            parts.push(escapeFilterValue(right.value))
-        }
-
-        chain.push(parts.join(":"))
+        group = group.length ?
+            group.flatMap(a => filterChains.map(b => [...a, ...b])) :
+            filterChains
     })
 
-    if (chain.length) filterParams.push(chain.join(","))
+    chains.push(...group)
 
-    return filterParams
+    return chains.map(chain => chain.join(","))
+}
+
+/** The OR chains that must all be true for a filter, or null if incomplete */
+function getFilterChains({ left, operator, right }: app.Filter): string[][] | null {
+
+    // incomplete filter - column or operator not selected yet
+    if (!left || !operator) {
+        return null
+    }
+
+    if (NO_VALUE_OPERATORS.includes(operator)) {
+        return [[`${left}:${operator}`]]
+    }
+
+    if (LIST_OPERATORS.includes(operator)) {
+        const values = (Array.isArray(right.value) ? right.value : []).filter(v => v !== "")
+
+        // incomplete filter - nothing selected
+        if (!values.length) {
+            return null
+        }
+
+        return operator === "strIn" ?
+            [values.map(v => `${left}:strEq:${escapeFilterValue(v)}`)] :
+            values.map(v => [`${left}:strNotEq:${escapeFilterValue(v)}`])
+    }
+
+    // incomplete filter - right.value required but empty
+    if (right.value === undefined || right.value === "") {
+        return null
+    }
+
+    return [[`${left}:${operator}:${escapeFilterValue(right.value)}`]]
 }

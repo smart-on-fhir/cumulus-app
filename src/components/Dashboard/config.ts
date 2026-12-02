@@ -199,3 +199,10 @@ export const operators: FilterConfig[] = [
 
 /** The filter operators that take no value */
 export const NO_VALUE_OPERATORS = ["isTrue", "isFalse", "isNotTrue", "isNotFalse", "isNone", "isNotNone"]
+
+/**
+ * Operators that take a list of values. They exist only in the dashboard: the
+ * requests use OR-ed `strEq` and AND-ed `strNotEq` conditions (see
+ * getFilterParams), as neither backend has an IN operator.
+ */
+export const LIST_OPERATORS = ["strIn", "strNotIn"]
