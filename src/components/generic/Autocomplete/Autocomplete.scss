@@ -67,3 +67,65 @@
     font-size: 0.85em;
     color    : rgb(from var(--color-window-fg) r g b / 0.6);
 }
+
+// Checklist ------------------------------------------------------------------
+
+.checklist-note {
+    display        : flex;
+    justify-content: space-between;
+    gap            : 1ch;
+
+    > .link {
+        flex       : none;
+        white-space: nowrap;
+    }
+}
+
+// The selected values, under the input
+.checklist-chips {
+    display  : flex;
+    flex-wrap: wrap;
+    gap      : 3px;
+    margin   : 3px 0 0;
+}
+
+.checklist-chip {
+    display      : inline-flex;
+    align-items  : center;
+    gap          : 0.5ch;
+    max-width    : 100%;
+    padding      : 0 4px 0 6px;
+    border-radius: 3px;
+    font-size    : 0.85em;
+    line-height  : 1.6;
+    background   : rgb(from var(--color-blue) r g b / 0.15);
+    box-shadow   : 0 0 0 1px rgb(from var(--color-blue) r g b / 0.3) inset;
+
+    > i {
+        flex   : none;
+        cursor : pointer;
+        opacity: 0.6;
+
+        &:hover {
+            opacity: 1;
+        }
+    }
+}
+
+// Lined up with the checkboxes of the options below
+.checklist-all {
+    display    : inline-flex;
+    align-items: center;
+    gap        : 1ch;
+    cursor     : pointer;
+}
+
+// Options that can't be checked any more, once the most allowed are selected
+.autocomplete-option:has(.disabled) {
+    opacity: 0.5;
+}
+
+.checklist-more {
+    align-self: center;
+    font-size : 0.85em;
+}

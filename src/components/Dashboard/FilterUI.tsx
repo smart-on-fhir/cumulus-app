@@ -1,12 +1,13 @@
-import moment                            from "moment"
-import { useEffect, useMemo }            from "react"
-import { classList }                     from "../../utils"
-import ColumnSelector                    from "./ColumnSelector"
-import { NO_VALUE_OPERATORS, operators } from "./config"
-import { app }                           from "../../types"
-import TypeAhead                         from "../generic/TypeAhead"
-import Autocomplete                      from "../generic/Autocomplete"
-import { AutocompleteValue }             from "../generic/Autocomplete/lib"
+import moment                                            from "moment"
+import { useEffect, useMemo }                            from "react"
+import { classList }                                     from "../../utils"
+import ColumnSelector                                    from "./ColumnSelector"
+import { LIST_OPERATORS, NO_VALUE_OPERATORS, operators } from "./config"
+import { app }                                           from "../../types"
+import TypeAhead                                         from "../generic/TypeAhead"
+import Autocomplete                                      from "../generic/Autocomplete"
+import Checklist                                         from "../generic/Autocomplete/Checklist"
+import { AutocompleteValue }                             from "../generic/Autocomplete/lib"
 
 
 /** Loads the values of a column, with how many records have each */
@@ -15,6 +16,24 @@ export type ValueLoader = (column: string) => Promise<AutocompleteValue[]>
 /** The operators that compare with a whole value, so suggesting values helps */
 const EQUALS_OPERATORS = ["strEq", "strEqCI", "strNotEq"]
 
+/**
+ * The most values a list filter can have. Each one adds a condition to the
+ * request URL, and long URLs are rejected along the way (Heroku, the
+ * aggregator's gateway).
+ */
+const MAX_LIST_VALUES = 50
+
+/** Without a loader, the checklist only takes typed values */
+const noValues = async () => []
+
+
+/** Keeps the value when switching between single value and list operators */
+function convertValue(value: app.Filter["right"]["value"], toList: boolean): app.Filter["right"]["value"] {
+    if (toList) {
+        return Array.isArray(value) ? value : value === undefined || value === null || value === "" ? [] : [String(value)]
+    }
+    return Array.isArray(value) ? value[0] : value
+}
 
 const emptyFilter: app.Filter = {
     left: "",
@@ -58,7 +77,7 @@ function Filter({
     // soon as the column is picked: picking the operator takes some of that
     // time. The loader shares the request with the value input. Saved filters
     // with other operators never suggest values, so they don't load them.
-    const suggests = !filter.operator || EQUALS_OPERATORS.includes(filter.operator)
+    const suggests = !filter.operator || EQUALS_OPERATORS.includes(filter.operator) || LIST_OPERATORS.includes(filter.operator)
     useEffect(() => {
         if (loadColumnValues && leftDataType === "string" && suggests) {
             loadColumnValues().catch(() => {}) // The input reports the error
@@ -129,7 +148,7 @@ function Filter({
                                 operator: op?.id,
                                 right: {
                                     type : filter.right.type || "value",
-                                    value: filter.right.value
+                                    value: convertValue(filter.right.value, LIST_OPERATORS.includes(op?.id))
                                 }
                             })
                         }}
@@ -182,6 +201,16 @@ function Filter({
                 }}
             /></div></div> }
 
+            { rightType === "string" && LIST_OPERATORS.includes(filter.operator) && <div className="row"><div className="col">
+                <Checklist
+                    value={ Array.isArray(filter.right.value) ? filter.right.value : [] }
+                    onChange={ value => onChange({ ...filter, right: { ...filter.right, value } }) }
+                    loadValues={ loadColumnValues || noValues }
+                    placeholder="Select values"
+                    max={ MAX_LIST_VALUES }
+                />
+            </div></div> }
+
             { rightType === "string" && loadColumnValues && EQUALS_OPERATORS.includes(filter.operator) && <div className="row"><div className="col">
                 <Autocomplete
                     value={ filter.right.value as string || "" }
@@ -191,7 +220,7 @@ function Filter({
                 />
             </div></div> }
 
-            { rightType === "string" && !(loadColumnValues && EQUALS_OPERATORS.includes(filter.operator)) && <div className="row"><div className="col"><input type="text"
+            { rightType === "string" && !(loadColumnValues && EQUALS_OPERATORS.includes(filter.operator)) && !LIST_OPERATORS.includes(filter.operator) && <div className="row"><div className="col"><input type="text"
                 value={filter.right.value as string || ""}
                 onChange={e => onChange({ ...filter, right: { ...filter.right, value: e.target.value } })}
                 style={ filter.operator.match(/matches/i) ? { fontFamily: "monospace" } : undefined }
