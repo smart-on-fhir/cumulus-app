@@ -47,6 +47,11 @@ function createServer(config: Config)
             // }
 
             const start = process.hrtime.bigint(); // high-res start time
+
+            // Read now: by "finish" the socket may be detached from the
+            // request (seen with CSV uploads), and req.protocol then throws
+            const baseUrl = getRequestBaseURL(req);
+
             res.on("finish", () => {
                 logger.info(
                     // {
@@ -57,7 +62,7 @@ function createServer(config: Config)
                     req.user?.email || "anonymous",
                     req.user?.role || "guest",
                     req.method,
-                    getRequestBaseURL(req),
+                    baseUrl,
                     req.originalUrl,
                     res.statusCode,
                     res.statusMessage,
