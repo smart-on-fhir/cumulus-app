@@ -8,7 +8,6 @@ import { route }                                                from "../lib/rou
 import GroupModel                                               from "../db/models/SubscriptionGroup"
 import { requestPermission }                                    from "../services/acl"
 import ViewModel                                                from "../db/models/View"
-import ColumnsMetadata                                          from "../cumulus_library_columns.json"
 import { sql as logSql }                                        from "../services/logger"
 import * as logger                                              from "../services/logger"
 import { sendDataRequest }                                      from "../services/email"
@@ -767,28 +766,6 @@ route(router, {
         assert(model, NotFound)
 
         const json: any = model!.toJSON()
-
-        if (json.metadata?.cols?.length) {
-            json.metadata.cols = json.metadata.cols.map((col: any) => {
-
-                if (col.name === "cnt") {
-                    col.meta = {
-                        datatype: "Number",
-                        display: "Aggregate count"
-                    }
-                }
-
-                else {
-                    // const meta = ColumnsMetadata.find(item => item.hasOwnProperty(col.name));
-                    const meta = ColumnsMetadata[col.name as keyof typeof ColumnsMetadata];
-                    if (meta) {
-                        col.meta = meta//[col.name];
-                    }
-                }
-
-                return col
-            })
-        }
 
         res.json(json)
     }

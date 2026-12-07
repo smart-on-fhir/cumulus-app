@@ -120,10 +120,7 @@ function setupStaticContent(app: Application)
 
     // Don't have a favicon
     app.get("/favicon.ico", (req, res) => res.status(404).end());
-    
-    // Serve the cumulus_library_columns file (temporary)
-    app.get("/cumulus_library_columns.json", (req, res) => res.sendFile("cumulus_library_columns.json", { root: __dirname }));
-    
+
     // Serve the static content
     app.use(express.static(staticPath));
     

@@ -277,7 +277,7 @@ export declare module app {
 
         distinct_values_count?: number
 
-        meta?: any
+        details?: string
 
     }
 

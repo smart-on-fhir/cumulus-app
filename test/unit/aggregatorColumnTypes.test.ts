@@ -2,8 +2,8 @@ import { expect } from "chai"
 import { createServer, Server } from "node:http"
 import { AddressInfo } from "node:net"
 import config from "../../backend/config"
-import { toDashboardDataType } from "../../backend/routes/aggregator"
-import type { DataPackage } from "../../backend/routes/aggregator"
+import { fixDataPackage, toDashboardDataType } from "../../backend/routes/aggregator"
+import type { AggregatorPackage, DataPackage } from "../../backend/routes/aggregator"
 import {
     confirmedOverrides,
     fitsDataType,
@@ -24,6 +24,54 @@ describe("Aggregator column data types", () => {
         expect(toDashboardDataType("day"   )).to.equal("date:YYYY-MM-DD")
         expect(toDashboardDataType("date"  )).to.equal("date:YYYY-MM-DD")
         expect(toDashboardDataType("string")).to.equal("string")
+    })
+
+    it ("maps aggregator decimal types to float", () => {
+        expect(toDashboardDataType("double" )).to.equal("float")
+        expect(toDashboardDataType("decimal")).to.equal("float")
+        expect(toDashboardDataType("float"  )).to.equal("float")
+    })
+
+    describe("package metadata", () => {
+
+        function pkg(columns: AggregatorPackage["columns"]): AggregatorPackage {
+            return { id: "core__count_x__005", study: "core", name: "count_x", version: "005", total: 1, last_data_update: "", column_types_format_version: "3", columns }
+        }
+
+        const studies = { core: { "005": { tables: { core__count_x: { columns: {
+            gender: { description: "From studies", details: "Studies details", display: "Studies Gender" }
+        } } } } } }
+
+        it ("uses /studies metadata for older aggregators, and checks every type", () => {
+            const { columns } = fixDataPackage(pkg({ gender: { type: "string" }, age: { type: "string" } }), studies)
+            expect(columns.gender).to.include({ label: "Studies Gender", description: "From studies", details: "Studies details", dataType: "string", typeTrusted: false })
+            expect(columns.age   ).to.include({ label: "Age", description: "", details: "", typeTrusted: false })
+        })
+
+        it ("prefers the metadata sent with the package (newer aggregators)", () => {
+            const { columns } = fixDataPackage(pkg({ gender: { type: "string", display: "Sex", description: "From package", details: "" } }), studies)
+            expect(columns.gender).to.include({ label: "Sex", description: "From package", details: "Studies details" })
+            expect(columns.gender).not.to.have.property("display")
+        })
+
+        it ("trusts types unless the aggregator marks them unspecified", () => {
+            const { columns } = fixDataPackage(pkg({ age: { type: "unspecified" }, gender: { type: "string" }, cnt: { type: "integer" } }), {})
+            expect(columns.age   ).to.include({ dataType: "string" , typeTrusted: false })
+            expect(columns.gender).to.include({ dataType: "string" , typeTrusted: true  })
+            expect(columns.cnt   ).to.include({ dataType: "integer", typeTrusted: true  })
+        })
+
+        it ("works without any studies", () => {
+            const { columns } = fixDataPackage(pkg({ gender: { type: "string" } }), {})
+            expect(columns.gender).to.include({ label: "Gender", description: "", details: "" })
+        })
+    })
+
+    it ("does not guess types the aggregator vouches for", () => {
+        expect(guessedOverrides({
+            age  : { name: "age"  , dataType: "string", typeTrusted: true  } as any,
+            month: { name: "month", dataType: "string", typeTrusted: false } as any
+        })).to.deep.equal({ month: "date:YYYY-MM" })
     })
 
     it ("fitsDataType is strict", () => {
@@ -105,8 +153,8 @@ describe("Aggregator column data types", () => {
                 study: "test",
                 version: "001",
                 columns: {
-                    age_at_visit: { name: "age_at_visit", type: "string", dataType: "string", label: "", description: "" },
-                    age_group: { name: "age_group", type: "integer", dataType: "integer", label: "", description: "" }
+                    age_at_visit: { name: "age_at_visit", type: "string", dataType: "string", label: "", description: "", details: "" },
+                    age_group: { name: "age_group", type: "integer", dataType: "integer", label: "", description: "", details: "" }
                 }
             }
         }

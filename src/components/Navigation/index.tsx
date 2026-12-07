@@ -22,7 +22,7 @@ async function loadTags() {
 
 async function loadStudies() {
     await aggregator.initialize()
-    const studies = await aggregator.getStudies()
+    const studies = await aggregator.getStudyLabels()
     return studies.map(s => ({
         icon  : "experiment",
         path  : `/studies/${s.id}`,

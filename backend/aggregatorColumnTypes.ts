@@ -99,10 +99,16 @@ export function fitsDataType(dataType: string, values: unknown[]): boolean {
     return seen > 0
 }
 
-/** Columns whose name suggests a type other than the one already assigned. */
+/**
+ * Columns whose name suggests a type other than the one already assigned.
+ * Types the aggregator vouches for (typeTrusted) are kept as they are.
+ */
 export function guessedOverrides(columns: Record<string, DataPackageColumn>): Record<string, string> {
     const out: Record<string, string> = {}
     for (const [name, col] of Object.entries(columns)) {
+        if (col.typeTrusted) {
+            continue
+        }
         const guess = guessDataType(name)
         if (guess && guess !== col.dataType) {
             out[name] = guess

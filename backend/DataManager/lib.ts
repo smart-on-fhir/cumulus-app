@@ -60,15 +60,6 @@ function lookUp(property: string, scopes: Record<string, any>[])
     return scope ? scope[property] : undefined
 }
 
-export function detectDateType(meta: { code: string }[])
-{
-    // if (meta.find(x => x?.code === "d" )) return "date:YYYY-MM-DD"
-    // if (meta.find(x => x?.code === "wk")) return "date:YYYY-MM-DD"
-    if (meta.find(x => x?.code === "mo")) return "date:YYYY-MM"
-    if (meta.find(x => x?.code === "a" )) return "date:YYYY"
-    return "date:YYYY-MM-DD"
-}
-
 export function keywordToType(name: string): keyof typeof DATA_TYPES | ""
 {
     const s = name.replace(/_+/, " ")

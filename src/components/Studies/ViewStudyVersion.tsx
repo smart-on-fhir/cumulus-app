@@ -6,7 +6,7 @@ import { AlertError }                   from "../generic/Alert"
 import Loader                           from "../generic/Loader"
 import Breadcrumbs                      from "../generic/Breadcrumbs"
 import PageHeader                       from "../generic/PageHeader"
-import aggregator, { DataPackage }      from "../../Aggregator"
+import aggregator, { DataPackage, StudyMetadata } from "../../Aggregator"
 import Terminology                      from "../../Terminology"
 import { humanizeColumnName }           from "../../utils"
 
@@ -30,6 +30,8 @@ async function load(studyId: string, version: string) {
     // The page works without a description
     const description = await aggregator.getStudyDescription(studyId, version).catch(() => undefined)
 
+    const study = await aggregator.getStudy(studyId, version).catch(() => undefined)
+
     const sites = periods.map(p => ({
         id  : p.site,
         name: humanizeColumnName(p.site)
@@ -47,7 +49,8 @@ async function load(studyId: string, version: string) {
         packages,//: uniquePackages,
         description,
         sites,
-        transmissions
+        transmissions,
+        study
     }
 }
 
@@ -62,6 +65,7 @@ export default function ViewStudyVersion() {
     const [transmissions, setTransmissions] = useState<Transmission[]>([])
     const [packages     , setPackages     ] = useState<DataPackage[]>([])
     const [description  , setDescription  ] = useState<string>()
+    const [study        , setStudy        ] = useState<StudyMetadata>()
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const abortController = useMemo(() => new AbortController(), [studyId, version])
@@ -76,6 +80,7 @@ export default function ViewStudyVersion() {
                 setTransmissions(result.transmissions)
                 setPackages(result.packages)
                 setDescription(result.description)
+                setStudy(result.study)
             })
             .catch(setError)
             .finally(() => {
@@ -133,18 +138,29 @@ export default function ViewStudyVersion() {
                     <hr className="mb-1" />
                     { packages.map((p, i) => {
                         const [, name] = p.id.trim().split("__")
+                        const dictionary = study?.tables?.[studyId + "__" + p.name];
                         return (
-                            <div key={i}>
-                                <i className="material-symbols-outlined color-brand-2" style={{ fontSize: 18, verticalAlign: "middle" }}>
-                                    { p.type === "flat" ? "table" : "deployed_code" }
-                                </i> <Link
-                                    to={`/packages/${p.id}`}
-                                    // reloadDocument
-                                    className="link"
-                                >
-                                    {humanizeColumnName(name)}
-                                </Link>
-                                <small className="color-muted"> - { Number(p.total).toLocaleString() }</small>
+                            <div key={i} className="row pt-05 pb-05 w-100" style={ i > 0 ? { borderTop: "1px solid var(--color-window-bg-soft)" } : {}}>
+                                <div className="mr-05 col-auto">
+                                    <i className="material-symbols-outlined color-brand-2 fw-600" style={{ fontSize: 20, verticalAlign: "middle" }}>
+                                        { p.type === "flat" ? "table" : "deployed_code" }
+                                    </i>
+                                </div>
+                                <div className="col">
+                                    <div className="row space-between">
+                                        <Link to={`/packages/${p.id}`} className="link fw-600 col">
+                                            {humanizeColumnName(name)}
+                                        </Link>
+                                        <small className="col-auto">
+                                            <small className="color-muted small">
+                                                { Number(p.total).toLocaleString() }
+                                            </small>
+                                        </small>
+                                    </div>
+                                    <div className="row">
+                                        <div className="color-muted col col-auto">{dictionary?.description}</div>
+                                    </div>
+                                </div>
                             </div>
                         )
                     })}
@@ -159,6 +175,11 @@ export default function ViewStudyVersion() {
                                 label: Terminology.study.nameSingular,
                                 value: <Link className="link" to={`../`}>{ studyId }</Link>
                             },
+                            study?.study_owner ? {
+                                icon : "badge",
+                                label: "Study Author",
+                                value: study?.study_owner_display || study?.study_owner || 'Unknown'
+                            } : null,
                             {
                                 icon : "history",
                                 label: "Version",
@@ -184,7 +205,7 @@ export default function ViewStudyVersion() {
                                 label: "Last Data Update",
                                 value: new Date(packages.map(p => +new Date(p.last_data_update)).sort().pop()!).toDateString()
                             }
-                        ]} />
+                        ].filter(Boolean)} />
                     </div>
                 </div>
             </div>
