@@ -36,8 +36,8 @@ export default function PageHeader({
                 <div>
                     { description ?
                         markdown || htmlPattern.test(description) || markdownPattern.test(description) ?
-                            <Markdown>{description}</Markdown> :
-                            <div className="color-muted">{description}</div> :
+                            <div className="color-soft"><Markdown>{description}</Markdown></div> :
+                            <div className="color-soft">{description}</div> :
                         <div className="color-muted">{ description === null ? null : "No description available" }</div>
                     }
                 </div>

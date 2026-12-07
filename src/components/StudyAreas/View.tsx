@@ -31,7 +31,7 @@ export default function ViewStudyArea({ id }: { id?: number }) {
             })
             
             return <>
-                <div className="mt-2 mb-1">
+                <div className="mt-2 mb-1 color-soft">
                     <Markdown>{ data.description }</Markdown>
                 </div>
 
