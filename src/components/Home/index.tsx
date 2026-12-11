@@ -9,6 +9,7 @@ import StudyAreaCard                 from "../StudyAreas/Card"
 import Prefetch                      from "../generic/Prefetch"
 import Loader                        from "../generic/Loader"
 import EventTimeline                 from "../generic/EventTimeline"
+import ViewsBrowser                  from "../Views/ViewsBrowser"
 import "./home.scss"
 
 
@@ -16,11 +17,13 @@ export default function Home() {
     return (
         <>
             <title>Cumulus</title>
-            <div className="home-page">
-                <StudyAreas />
-                <Graphs />
-                <SubscriptionsAndSites />
-                <Timeline />
+            <div className="home-page-container">
+                <div className={ "home-page" + (HIDE_LOCAL ? " no-local" : "") }>
+                    { !HIDE_LOCAL && <StudyAreas /> }
+                    <Graphs />
+                    { !HIDE_LOCAL && <SubscriptionsAndSites /> }
+                    <Timeline />
+                </div>
             </div>
         </>
     )
@@ -65,64 +68,20 @@ function StudyAreas() {
 }
 
 function Graphs() {
-
-    const [selected, setSelected] = useState(0)
-
     return (
-        <Prefetch path="/api/views?order=updatedAt:desc&limit=17&attributes=id,name,description,updatedAt">
-            { (data: app.StudyArea[]) => {
-
-                if (!selected && data.length) {
-                    setTimeout(() => setSelected(data[0].id))
-                }
-                
-                return (
-                    <div className="graphs-row-wrap card">
-                        <h4>
-                            <span className="icon material-symbols-outlined">{Terminology.graph.icon}</span>Latest Graphs
-                        </h4>
-                        <hr/>
-                        <div className="graphs-row">
-                            <div className="graphs">
-                                { data.length ? !!selected && <Link to={`/views/${selected}`}>
-                                    <img alt="Current Graph" src={`${VITE_APP_PREFIX ? "/" + VITE_APP_PREFIX : ""}/api/views/${selected}/screenshot`} />
-                                </Link> : <p className="color-muted center">No preview available</p> }
-                            </div>
-                            <div className="graphs-list">
-                                
-                                { data.length ?
-                                    <>
-                                    { data.map((item, i) => (
-                                        <li key={i}>
-                                            <Link
-                                                to={ `/views/${item.id}` }
-                                                className={"link" + (selected === item.id ? " color-brand-2" : "")}
-                                                title={ item.description || undefined }
-                                                onMouseEnter={() => setSelected(item.id)}
-                                            >
-                                                <span className="icon material-symbols-outlined">{Terminology.graph.icon}</span>{ item.name }
-                                            </Link>
-                                        </li>
-                                    ))}
-                                    <Link to="/views/?view=column&group=subscription" className="link fw-600">
-                                        <span className="icon material-symbols-outlined">arrow_circle_right</span>
-                                        <i className="color-brand-2">Browse All...</i>
-                                    </Link>
-                                    </> :
-                                    <p>
-                                        No Graphs found in the database. You can start by selecting one of the
-                                        existing <Link to="/requests" className="link">
-                                            {Terminology.subscription.namePlural}
-                                        </Link> or <Link to="/packages" className="link">{Terminology.dataPackage.namePlural}</Link> and
-                                        then you can create new graph from it's data.
-                                    </p>
-                                }
-                            </div>
-                        </div>
-                    </div>
-                )
-            }}
-        </Prefetch>
+        <div className="graphs-row-wrap card">
+            <div className="row middle">
+                <h4 className="col">
+                    <span className="icon material-symbols-outlined">{Terminology.graph.icon}</span>Latest Graphs
+                </h4>
+                <Link to="/views/?view=column&group=subscription" className="link fw-600 col-auto">
+                    <span className="icon material-symbols-outlined">arrow_circle_right</span>
+                    <i className="color-brand-2">Browse All...</i>
+                </Link>
+            </div>
+            <hr/>
+            <ViewsBrowser layout="grid" sort="mod-desc" limit={12} minColWidth="13rem" />
+        </div>
     )
 }
 
