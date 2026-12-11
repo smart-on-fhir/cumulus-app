@@ -1,0 +1,33 @@
+// The tree lines under a date are borders, so they stay connected when an
+// event wraps to more lines
+.event-tree-item {
+    position: relative;
+    padding: 0 0 0.15em 1.25em;
+    line-height: normal;
+
+    // The vertical line, through the whole item
+    &::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-left: 1px solid var(--color-grey);
+    }
+
+    // The tick to the first line of text
+    &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.6em;
+        width: 0.85em;
+        border-top: 1px solid var(--color-grey);
+    }
+
+    // The last item's line stops at its tick
+    &:last-child::before {
+        bottom: auto;
+        height: 0.6em;
+    }
+}

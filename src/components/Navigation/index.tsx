@@ -53,6 +53,14 @@ async function loadSites() {
     } as unknown as DataRow))
 }
 
+/**
+ * Root nodes are bold, as sections. Without the local features most of them
+ * are plain links, so none are.
+ */
+function RootLabel({ children }: { children: ReactNode }) {
+    return HIDE_LOCAL ? <>{ children }</> : <b>{ children }</b>
+}
+
 async function loadQualityMetrics() {
     await aggregator.initialize()
     const packages = await aggregator.filterPackages({ type: "flat" })
@@ -201,6 +209,10 @@ function Row({ node }: { node: DataRow }) {
                     setIsOpen(!isOpen)
                 }} >{ isOpen ? "▾" : "▸" }</b> : node.inset ? <b className="toggle"/> : null }
                 <label
+                    // A parent without a link toggles on a click anywhere on it
+                    onClick={ node.loader ? e => {
+                        if (!e.currentTarget.querySelector("a")) setIsOpen(!isOpen)
+                    } : undefined }
                     data-tooltip={ error ? error + "" : node.title }
                     className={ node.path && node.path === currentPath ? "selected" : undefined }>
                     { loading ?
@@ -299,15 +311,67 @@ export default function Navigation()
     const canReadUserGroups    = user.permissions.includes("UserGroups.read")
     const canAdminister        = canReadUsers || canReadUserGroups || canManagePermissions;
 
+    const REMOTE_NODES: DataRow[] = [
+        {
+            icon  : Terminology.study.icon,
+            render: () => <NavLink to="/studies">{Terminology.study.namePlural}</NavLink>,
+            loader: loadStudies,
+            path  : "/studies"
+        },
+        {
+            icon  : Terminology.site.icon,
+            render: () => <NavLink to="/sites">{Terminology.site.namePlural}</NavLink>,
+            loader: loadSites,
+            path  : "/sites"
+        },
+        {
+            icon  : Terminology.dataPackage.icon,
+            render: () => <NavLink to="/packages">All {Terminology.dataPackage.namePlural}</NavLink>,
+            path  : "/packages",
+            inset : HIDE_LOCAL
+        },
+        {
+            icon  : "verified",
+            path  : "/metrics",
+            render: () => <span>Quality Metrics</span>,
+            loader: loadQualityMetrics
+        },
+        {
+            icon  : "inventory_2",
+            path  : "/catalog",
+            render: () => <span>Catalog</span>,
+            loader: async () => [
+                {
+                    render: () => <NavLink to="/catalog/icd10">ICD10 Diagnoses</NavLink>,
+                    icon: "list_alt",
+                    path  : "/catalog/icd10"
+
+                },
+                {
+                    render: () => <NavLink to="/catalog/loinc">LOINC Laboratories</NavLink>,
+                    icon: "list_alt",
+                    path  : "/catalog/loinc"
+                }
+            ]
+        }
+    ]
+
     const TREE_DATA: DataRow[] = [
         {
-            render: () => <NavLink to="/"><b>Home</b></NavLink>,
+            render: () => <NavLink to="/"><RootLabel>Home</RootLabel></NavLink>,
             icon  : "house",
             inset : true,
             path  : "/"
         },
         {
-            render: () => <b>Local</b>,
+            render: () => <NavLink to="/views">{Terminology.graph.namePlural}</NavLink>,
+            icon  : Terminology.graph.icon,
+            inset : true,
+            path  : "/views"
+        },
+        // The local features are hidden in some deployments
+        ...(HIDE_LOCAL ? [] : [{
+            render: () => <RootLabel>Local</RootLabel>,
             icon  : "folder_open",
             open  : true,
             path  : "/",
@@ -329,11 +393,6 @@ export default function Navigation()
                         }
                     })
                 }
-
-                out.push({
-                    icon: Terminology.graph.icon,
-                    render: () => <NavLink to="/views">{Terminology.graph.namePlural}</NavLink>,
-                })
 
                 if (canReadSubscriptions) {
                     out.push({
@@ -358,79 +417,28 @@ export default function Navigation()
                     })
                 }
 
-                if (canReadTags) {
-                    out.push({
-                        icon: Terminology.tag.icon,
-                        path: `/tags`,
-                        render: () => <NavLink to="/tags">{Terminology.tag.namePlural}</NavLink>,
-                        loader: loadTags
-                    })
-                }
-
                 return out;
             }
-        },
-        {
-            render: () => <b>Remote</b>,
+        }]),
+        // Without the local features there is nothing to tell the remote ones
+        // apart from, so they are root nodes
+        ...(HIDE_LOCAL ? REMOTE_NODES : [{
+            render: () => <RootLabel>Remote</RootLabel>,
             icon  : "cloud",
             open  : true,
             path  : "/",
-            loader: async () => {
-                const out = []
-
-                out.push({
-                    icon  : Terminology.study.icon,
-                    render: () => <NavLink to="/studies">{Terminology.study.namePlural}</NavLink>,
-                    loader: loadStudies,
-                    path  : "/studies"
-                })
-
-                out.push({
-                    icon  : Terminology.site.icon,
-                    render: () => <NavLink to="/sites">{Terminology.site.namePlural}</NavLink>,
-                    loader: loadSites,
-                    path  : "/sites"
-                })
-
-                out.push({
-                    icon  : Terminology.dataPackage.icon,
-                    render: () => <NavLink to="/packages">All {Terminology.dataPackage.namePlural}</NavLink>,
-                    path  : "/packages"
-                })
-
-                out.push({
-                    icon  : "verified",
-                    path  : "/metrics",
-                    render: () => <span>Quality Metrics</span>,
-                    loader: loadQualityMetrics
-                })
-
-                out.push({
-                    icon  : "inventory_2",
-                    path  : "/catalog",
-                    render: () => <span>Catalog</span>,
-                    loader: async () => [
-                        {
-                            render: () => <NavLink to="/catalog/icd10">ICD10 Diagnoses</NavLink>,
-                            icon: "list_alt",
-                            path  : "/catalog/icd10"
-
-                        },
-                        {
-                            render: () => <NavLink to="/catalog/loinc">LOINC Laboratories</NavLink>,
-                            icon: "list_alt",
-                            path  : "/catalog/loinc"
-                        }
-                    ]
-                })
-
-                return out;
-            }
-        },
+            loader: async () => REMOTE_NODES
+        }]),
+        ...(canReadTags ? [{
+            render: () => <NavLink to="/tags">{Terminology.tag.namePlural}</NavLink>,
+            icon  : Terminology.tag.icon,
+            path  : "/tags",
+            loader: loadTags
+        }] : []),
         {
             icon     : "person",
             path     : "/my",
-            render   : () => <b>Personal</b>,
+            render   : () => <RootLabel>Personal</RootLabel>,
             loader   : async () => [
                 {
                     path  : "/my/drafts",
@@ -459,7 +467,7 @@ export default function Navigation()
         TREE_DATA.push({
             icon  : "build_circle",
             path  : "/admin",
-            render: () => <b>Administration</b>,
+            render: () => <RootLabel>Administration</RootLabel>,
             loader: async () => {
                 const items = []
 

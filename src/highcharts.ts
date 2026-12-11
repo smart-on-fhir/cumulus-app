@@ -18,5 +18,10 @@ import "highcharts/esm/modules/sankey.js"
 // import "highcharts/esm/modules/boost.js"
 // import "highcharts/esm/modules/venn.js"
 
+// Since Highcharts 13 charts follow the OS light/dark mode by default and
+// lighten their texts in dark mode. Charts keep their own (saved) background
+// whatever the theme, so they always use the light colors.
+Highcharts.setOptions({ palette: { colorScheme: "light" } })
+
 export type * from "highcharts/esm/highcharts.js"
 export default Highcharts

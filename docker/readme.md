@@ -125,6 +125,16 @@ build argument, and changing it requires a new build:
 docker build -t dashboard-prod -f docker/backend.prod.Dockerfile --build-arg SURVIVAL_CHARTS=true .
 ```
 
+### HIDE_LOCAL
+Set this to `true` to hide the local features (study areas, data slices and
+their groups) where the dashboard only works with aggregator data. The home
+page then shows only the latest graphs and the activity log, and the navigation
+has no "Local" branch. It is off by default. Like `SURVIVAL_CHARTS`, this is
+read when the frontend is built, so it must be passed as a build argument:
+```sh
+docker build -t dashboard-prod -f docker/backend.prod.Dockerfile --build-arg HIDE_LOCAL=true .
+```
+
 ## Full .env File Template
 ```
 # Database

@@ -34,7 +34,8 @@ export default function ViewsBrowser({
     header,
     footer,
     pkgId,
-    filter
+    filter,
+    limit
 }: {
     layout?: "grid" | "column" | "list",
     requestId?: string | number,
@@ -49,6 +50,9 @@ export default function ViewsBrowser({
     footer?: ReactNode
     pkgId?: string
     filter?: (view: app.View) => boolean
+
+    /** Load at most this many graphs */
+    limit?: number
 }) {
 
     let { user } = useAuth();
@@ -85,6 +89,10 @@ export default function ViewsBrowser({
 
     if (pkgId) {
         query.set("pkg", pkgId)
+    }
+
+    if (limit) {
+        query.set("limit", limit + "")
     }
 
     const url = requestId ?

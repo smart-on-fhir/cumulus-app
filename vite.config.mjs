@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
 
   // Shell variables win over the .env files. Builds run in production mode, so
   // .env.development.local only applies to the dev server.
-  const { SURVIVAL_CHARTS } = loadEnv(mode, process.cwd(), "")
+  const { SURVIVAL_CHARTS, HIDE_LOCAL } = loadEnv(mode, process.cwd(), "")
 
   return {
     root   : "./src",
@@ -71,6 +71,7 @@ export default defineConfig(({ mode }) => {
       REACT_APP_NOTEBOOK_URL: JSON.stringify(process.env.REACT_APP_NOTEBOOK_URL || ""),
       VITE_APP_PREFIX       : JSON.stringify(VITE_APP_PREFIX),
       SURVIVAL_CHARTS       : JSON.stringify(SURVIVAL_CHARTS === "true"),
+      HIDE_LOCAL            : JSON.stringify(HIDE_LOCAL === "true"),
     },
   }
 })

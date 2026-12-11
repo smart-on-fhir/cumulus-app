@@ -13,6 +13,8 @@ declare global {
     const VITE_APP_PREFIX: string;
     /** Whether new survival charts can be created (set at build time) */
     const SURVIVAL_CHARTS: boolean;
+    /** Hide the local features (study areas, data slices...), set at build time */
+    const HIDE_LOCAL: boolean;
 }
 
 export declare module app {
