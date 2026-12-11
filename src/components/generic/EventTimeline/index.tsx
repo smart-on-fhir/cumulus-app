@@ -1,13 +1,13 @@
 import { useEffect, useState }                     from "react"
 import moment, { Moment }                          from "moment"
 import { Link }                                    from "react-router-dom"
-import Grid                                        from "../Grid"
 import Loader                                      from "../Loader"
 import { groupBy, humanizeColumnName }             from "../../../utils"
 import { DataPackage, StudyPeriod, useAggregator } from "../../../Aggregator"
 import { request }                                 from "../../../backend"
 import { app }                                     from "../../../types"
 import Terminology                                 from "../../../Terminology"
+import "./EventTimeline.scss"
 
 
 class TimelineData<T=any> {
@@ -148,7 +148,7 @@ export default function EventTimeline() {
     const groups = groupBy(data, "date")
 
     return (
-        <div>
+        <div className="event-timeline">
             <div className="row middle">
                 <div className="col col-0 pr-1">
                     <h4>
@@ -165,28 +165,28 @@ export default function EventTimeline() {
                 </div>
             </div>
             <hr/>
-            <div style={{ maxHeight: "70vh", overflow: "auto" }}>
+            <div className="event-timeline-events">
             { loading ? <Loader msg="Loading events..." /> : Object.keys(groups).sort((a, b) => new Date(b).valueOf() - new Date(a).valueOf()).map((date, i) => {
                 const items = groups[date]
                 return (
-                    <div key={i} style={{ margin: "0.25em 0" }} className="ellipsis">
-                        <span className="color-brand-2">
-                            <span className="material-symbols-outlined color-brand-2" style={{ verticalAlign: "top", lineHeight: "1em", margin: "0 0.1em 0 0", fontSize: "1.25em" }}>
+                    <div key={i} style={{ margin: "0.25em 0" }}>
+                        {/* The icon has its own column, so wrapped text stays aligned with the date */}
+                        <div style={{ display: "flex", gap: "0.35em" }}>
+                            <span className="material-symbols-outlined color-brand-2" style={{ lineHeight: "1em", fontSize: "1.25em", flex: "none" }}>
                                 calendar_clock
-                            </span> <span className="small" style={{ fontFamily: "monospace"}}>{ date }</span> {/*items.length > 1 && <b className="badge">{items.length}</b> */}
-                        </span>
+                            </span>
+                            <div>
+                                <span className="small color-brand-2" style={{ fontFamily: "monospace"}}>{ date }</span> {/*items.length > 1 && <b className="badge">{items.length}</b> */}
+                                { items.length === 1 && <span className="small"> <span className="color-grey" style={{ fontFamily: "monospace"}}>─</span> { items[0].label }</span> }
+                            </div>
+                        </div>
 
-                        { items.length > 1 ? 
-                            <div className="" style={{ padding: "0 0 0 0.35em", margin: "0.25em 0 1em 0em" }}>
-                                { items.map((event, i, a) => (
-                                    <Grid cols="1fr auto" key={i} gap="1ex" className="">
-                                        <div className="ellipsis" style={{ alignItems: "center", lineHeight: "normal" }}>
-                                            <span className="color-grey" style={{ fontFamily: "monospace" }}>{i === a.length - 1 ? "└" : "├"}─</span> { event.label }
-                                        </div>
-                                    </Grid>
+                        { items.length > 1 &&
+                            <div style={{ padding: "0 0 0 0.6em", margin: "0.25em 0 1em 0em" }}>
+                                { items.map((event, i) => (
+                                    <div key={i} className="event-tree-item small">{ event.label }</div>
                                 ))}
-                            </div> :
-                            <span className="ellipsis" style={{ alignItems: "center"}}> <span className="color-grey" style={{ fontFamily: "monospace"}}>─</span> { items[0].label }</span>
+                            </div>
                         }
                     </div>
                 )
