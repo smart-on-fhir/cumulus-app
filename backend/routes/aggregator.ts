@@ -103,11 +103,16 @@ export interface DataPackageColumn {
     typeTrusted?: boolean
 }
 
-/** Column metadata from the study manifests, by study, version and table */
+type ColumnMetadata = { description?: string, details?: string, display?: string }
+
+/** Column metadata from the study manifests, by study and version */
 export type Studies = Record<string, Record<string, {
-    tables?: Record<string, {
-        columns?: Record<string, { description?: string, details?: string, display?: string }>
-    }>
+
+    /**
+     * By table: the package id (`<study>__<name>__<version>`) on current
+     * aggregators, `<study>__<name>` on older ones
+     */
+    tables?: Record<string, { description?: string, columns?: Record<string, ColumnMetadata> }>
 }>>
 
 /** How long the studies are reused before they are loaded again */
@@ -144,7 +149,8 @@ function getStudies(): Promise<Studies> {
  */
 export function fixDataPackage(pkg: AggregatorPackage, studies: Studies): DataPackage {
 
-    const table = studies[pkg.study]?.[pkg.version]?.tables?.[pkg.study + "__" + pkg.name];
+    const tables   = studies[pkg.study]?.[pkg.version]?.tables;
+    const metadata = (tables?.[pkg.id] || tables?.[pkg.study + "__" + pkg.name])?.columns;
 
     // Newer aggregators mark the types they can't vouch for as "unspecified",
     // so the others can be trusted. Older ones never do, and none can.
@@ -154,7 +160,7 @@ export function fixDataPackage(pkg: AggregatorPackage, studies: Studies): DataPa
         ...pkg,
         columns: Object.fromEntries(Object.entries(pkg.columns).map(([name, { display, ...col }]) => {
 
-            const meta = table?.columns?.[name] || {}
+            const meta = metadata?.[name] || {}
 
             const column: DataPackageColumn = {
                 ...col,

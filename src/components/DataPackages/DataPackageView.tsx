@@ -192,7 +192,7 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
                     </> }
                     <h5 className="mt-2">Columns</h5>
                     <hr className="mb-1" />
-                    <ColumnsTable cols={cols} key={pkg.id} />
+                    <ColumnsTable cols={cols} total={pkg.total} key={pkg.id} />
                     <h5 className="mt-2">{Terminology.subscription.namePlural}</h5>
                     <hr className="mb-1" />
                     <PackageSubscriptionsList pkg={pkg} />

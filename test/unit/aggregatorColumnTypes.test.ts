@@ -48,6 +48,15 @@ describe("Aggregator column data types", () => {
             expect(columns.age   ).to.include({ label: "Age", description: "", details: "", typeTrusted: false })
         })
 
+        it ("finds the /studies table by package id, then by name (older aggregators)", () => {
+            const studies = { core: { "005": { tables: {
+                core__count_x__005: { columns: { gender: { description: "By package id", display: "Sex" } } },
+                core__count_x     : { columns: { gender: { description: "By table", details: "Table details" } } }
+            } } } }
+            const { columns } = fixDataPackage(pkg({ gender: { type: "unspecified" } }), studies)
+            expect(columns.gender).to.include({ label: "Sex", description: "By package id", details: "" })
+        })
+
         it ("prefers the metadata sent with the package (newer aggregators)", () => {
             const { columns } = fixDataPackage(pkg({ gender: { type: "string", display: "Sex", description: "From package", details: "" } }), studies)
             expect(columns.gender).to.include({ label: "Sex", description: "From package", details: "Studies details" })
@@ -170,11 +179,11 @@ describe("Aggregator column data types", () => {
         }
 
         for (const total of [1_000_001, 15_866_135]) {
-            it(`skips the download for packages with total ${total}`, async () => {
+            it(`skips the download and applies the guesses unchecked for packages with total ${total}`, async () => {
                 const before = requests
                 const result = await verifyColumnTypes(packageWithTotal(total))
                 expect(requests - before).to.equal(0)
-                expect(result.columns.age_at_visit.dataType).to.equal("string")
+                expect(result.columns.age_at_visit.dataType).to.equal("integer")
                 expect(result.columns.age_group.dataType).to.equal("string")
             })
         }

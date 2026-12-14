@@ -50,9 +50,11 @@ export interface StudyMetadata {
     description        ?: string
     study_owner        ?: string // example: "boston_childrens"
     study_owner_display?: string // example: "Boston Childrens"
+
+    /** By `<study>__<table>__<version>`, or `<study>__<table>` (older aggregators) */
     tables             ?: Record<string, {
         description?: string
-        columns     : Record<string, {
+        columns    ?: Record<string, {
             type: string,
             distinct_values_count?: number
             description?: string
@@ -331,13 +333,13 @@ class Aggregator
     private async getDescription(
         studyId: string,
         version: string | undefined,
-        pick: (study: StudyMetadata) => string | undefined
+        pick: (study: StudyMetadata, version: string) => string | undefined
     ): Promise<string | undefined> {
         // Most studies aren't in /studies yet: no versions, so no description
         const versions = (await this.getStudies())[studyId] || {}
-        const described = Object.keys(versions).filter(v => pick(versions[v])).sort()
+        const described = Object.keys(versions).filter(v => pick(versions[v], v)).sort()
         const match = version && described.includes(version) ? version : described.pop()
-        return match ? pick(versions[match])!.trim() : undefined
+        return match ? pick(versions[match], match)!.trim() : undefined
     }
 
     public getStudyDescription(studyId: string, version?: string) {
@@ -345,10 +347,15 @@ class Aggregator
     }
 
     /**
-     * Packages are described by the study table they come from
+     * Packages are described by the study table they come from. Tables are
+     * keyed `<study>__<table>__<version>`, or `<study>__<table>` by older
+     * aggregators.
      */
     public getPackageDescription(pkg: DataPackage) {
-        return this.getDescription(pkg.study, pkg.version, study => study.tables?.[pkg.study + "__" + getTableName(pkg)]?.description)
+        const table = pkg.study + "__" + getTableName(pkg)
+        return this.getDescription(pkg.study, pkg.version, (study, version) => (
+            study.tables?.[table + "__" + version] || study.tables?.[table]
+        )?.description)
     }
 
     public async getStudyVersions(studyId: string): Promise<string[]> {
