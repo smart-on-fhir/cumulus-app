@@ -3,7 +3,6 @@ import { classList } from "../../utils";
 import Checkbox from "../generic/Checkbox";
 import MenuButton from "../generic/MenuButton";
 import ViewsBrowser from "./ViewsBrowser";
-import Terminology from "../../Terminology";
 import { useMatch } from "react-router-dom";
 
 
@@ -118,7 +117,7 @@ export default function ListViews()
                                     checked={ groupBy === "subscription"}
                                     name="groupBy"
                                     type="radio"
-                                    label={`Group by ${Terminology.subscription.nameSingular}`}
+                                    label="Group by Data Source"
                                 />,
                                 <Checkbox
                                     onChange={() => onSetGroupBy("tag")}

@@ -7,7 +7,7 @@ import Loader                             from "../generic/Loader"
 import { CustomSelection, WithSelection } from "../generic/WithSelection"
 import { useBackend, useLocalStorage }    from "../../hooks"
 import { request }                        from "../../backend"
-import { classList }                      from "../../utils"
+import { classList, humanizeColumnName }  from "../../utils"
 import { app }                            from "../../types"
 import { useAuth }                        from "../../auth"
 import Terminology                        from "../../Terminology"
@@ -63,7 +63,7 @@ export default function ViewsBrowser({
 
     const query = new URLSearchParams()
 
-    query.set("attributes", "id,creatorId,name,description,updatedAt,screenShot,isDraft")
+    query.set("attributes", "id,creatorId,name,description,updatedAt,screenShot,isDraft,packageId")
 
     switch (sort) {
         case "mod-asc":
@@ -196,11 +196,14 @@ export default function ViewsBrowser({
                 }
                 group.items.push(item)
             } else if (item.packageId) {
-                let label = item.packageId;
+                // Package ids are <study>__<name>__<version>
+                const parts   = item.packageId.split("__")
+                const version = parts.pop()
+                const label   = [humanizeColumnName(parts.shift()!), humanizeColumnName(parts.join("__")), version].join(" / ")
                 let group = groups[label];
                 if (!group) {
                     group = groups[label] = {
-                        link: { to: `/requests/${item.packageId}`, txt: "View " + Terminology.subscription.nameSingular },
+                        link: { to: `/packages/${item.packageId}`, txt: "View " + Terminology.dataPackage.nameSingular },
                         items: []
                     };
                 }
