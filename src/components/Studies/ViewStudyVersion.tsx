@@ -6,7 +6,7 @@ import { AlertError }                   from "../generic/Alert"
 import Loader                           from "../generic/Loader"
 import Breadcrumbs                      from "../generic/Breadcrumbs"
 import PageHeader                       from "../generic/PageHeader"
-import aggregator, { DataPackage, StudyMetadata } from "../../Aggregator"
+import aggregator, { DataPackage, getStudyTable, StudyMetadata } from "../../Aggregator"
 import Terminology                      from "../../Terminology"
 import { humanizeColumnName }           from "../../utils"
 
@@ -138,7 +138,7 @@ export default function ViewStudyVersion() {
                     <hr className="mb-1" />
                     { packages.map((p, i) => {
                         const [, name] = p.id.trim().split("__")
-                        const dictionary = study?.tables?.[studyId + "__" + p.name];
+                        const dictionary = study && getStudyTable(study, p, version!);
                         return (
                             <div key={i} className="row pt-05 pb-05 w-100" style={ i > 0 ? { borderTop: "1px solid var(--color-window-bg-soft)" } : {}}>
                                 <div className="mr-05 col-auto">

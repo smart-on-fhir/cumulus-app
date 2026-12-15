@@ -187,6 +187,15 @@ export function getTableName(pkg: Pick<DataPackage, "name" | "site" | "type">) {
         pkg.name
 }
 
+/**
+ * The package's table in a study version's metadata. Tables are keyed
+ * `<study>__<table>__<version>`, or `<study>__<table>` by older aggregators.
+ */
+export function getStudyTable(study: StudyMetadata, pkg: Pick<DataPackage, "study" | "name" | "site" | "type">, version: string) {
+    const table = pkg.study + "__" + getTableName(pkg)
+    return study.tables?.[table + "__" + version] || study.tables?.[table]
+}
+
 class Aggregator
 {
     private cache: Record<string, any> = {}
@@ -347,15 +356,10 @@ class Aggregator
     }
 
     /**
-     * Packages are described by the study table they come from. Tables are
-     * keyed `<study>__<table>__<version>`, or `<study>__<table>` by older
-     * aggregators.
+     * Packages are described by the study table they come from
      */
     public getPackageDescription(pkg: DataPackage) {
-        const table = pkg.study + "__" + getTableName(pkg)
-        return this.getDescription(pkg.study, pkg.version, (study, version) => (
-            study.tables?.[table + "__" + version] || study.tables?.[table]
-        )?.description)
+        return this.getDescription(pkg.study, pkg.version, (study, version) => getStudyTable(study, pkg, version)?.description)
     }
 
     public async getStudyVersions(studyId: string): Promise<string[]> {
