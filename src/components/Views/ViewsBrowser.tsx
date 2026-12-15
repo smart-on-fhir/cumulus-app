@@ -13,6 +13,8 @@ import { useAuth }                        from "../../auth"
 import Terminology                        from "../../Terminology"
 import "./ViewsBrowser.scss"
 
+const NO_TAGS = "NO TAGS"
+
 
 interface GroupEntry {
     items: any[]
@@ -239,17 +241,23 @@ export default function ViewsBrowser({
         });
 
         if (unTagged.items.length) {
-            groups["NO TAGS"] = unTagged
+            groups[NO_TAGS] = unTagged
         }
 
         return renderGroups(groups, "sell", selection)
     }
 
     function renderGroups(groups: Record<string, GroupEntry>, icon: string, selection: CustomSelection<app.View>) {
+
+        // Alphabetically, but the untagged graphs come last
+        const names = Object.keys(groups).sort((a, b) => (
+            +(a === NO_TAGS) - +(b === NO_TAGS) || a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })
+        ))
+
         return <>
             {
-                Object.keys(groups).map((k, i) => (
-                    <Collapse key={i} header={
+                names.map(k => (
+                    <Collapse key={k} header={
                         <span>
                             <i className="material-symbols-rounded bottom">{icon}</i> {k}
                             {
