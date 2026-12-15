@@ -96,6 +96,7 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
     const cols = Object.values(pkg.columns);
 
     const canCreateGraphs = user!.permissions.includes("Graphs.create") && pkg.type !== "flat"
+    const canCreateSubscriptions = user!.permissions.includes("Subscriptions.create")
 
     const humanizedPkgName = humanizeColumnName(pkg.name)
 
@@ -290,12 +291,12 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
                         </IconItem>
 
                         {/* Create Subscription -------------------------------- */}
-                        <IconItem icon="add_circle" className="mb-1">
+                        { canCreateSubscriptions && <IconItem icon="add_circle" className="mb-1">
                             <Link className="link" to={`/requests/new?packageId=${encodeURIComponent(pkg.id)}`} state={{ dataPackage: pkg }}>
                                 Create {Terminology.subscription.nameSingular}
                             </Link>
                             <div className="color-muted small">Create a copy of this package to take advantage of additional features available in the dashboard</div>
-                        </IconItem>
+                        </IconItem> }
 
                         {/* Request Line-level Data --------------------------- */}
                         <IconItem icon="badge" className="mb-1" aria-disabled>
