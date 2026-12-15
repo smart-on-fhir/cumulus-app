@@ -30,22 +30,39 @@ function Preload() {
     const [error  , setError  ] = useState<Error | string | null>(null)
 
     useEffect(() => {
-        // setLoading(true)
+        // Ignore the response for a package that is no longer selected
+        let current = true
+        setLoading(true)
+        setError(null)
         aggregator.getPackage(id!)
-            .then(pkg => setPkg(pkg))
-            .catch(setError)
-            .finally(() => setLoading(false));
+            .then(pkg => current && setPkg(pkg))
+            .catch(error => current && setError(error))
+            .finally(() => current && setLoading(false));
+        return () => { current = false }
     }, [id])
-
-    if (loading) {
-        return <Loader msg="Loading..." />
-    }
 
     if (error) {
         return <AlertError>{ error + "" }</AlertError>
     }
 
-    return <DataPackageView pkg={pkg} />
+    if (!pkg) {
+        return loading ? <Loader msg="Loading..." /> : null
+    }
+
+    // While switching packages, the previous one stays visible but faded
+    return (
+        <div style={{ position: "relative" }}>
+            {/* Sticky, so the spinner stays in the middle of the screen while scrolling */}
+            { loading && <div style={{ position: "absolute", inset: 0, zIndex: 1, pointerEvents: "none" }}>
+                <div className="center" style={{ position: "sticky", top: "50vh", transform: "translateY(-50%)" }}>
+                    <Loader msg="Loading..." />
+                </div>
+            </div> }
+            <div style={{ transition: "opacity 0.2s", ...(loading && { opacity: 0.4, pointerEvents: "none" }) }}>
+                <DataPackageView pkg={pkg} />
+            </div>
+        </div>
+    )
 }
 
 export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
