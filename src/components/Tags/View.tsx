@@ -23,7 +23,13 @@ export default function TagView({ id }: { id?: number }) {
         canUpdate,
         canDelete,
         id,
-        renderView  : data => <>
+        renderView  : data => {
+
+            // Sites without local data (HIDE_LOCAL) only see the data slices
+            // built on aggregator packages
+            const subscriptions = HIDE_LOCAL ? data.subscriptions?.filter(s => s.dataURL) : data.subscriptions
+
+            return <>
             <div className="mt-05">
                 <span className="color-muted">Created by: </span>
                 <span className="color-brand-2">{ data.creator?.email }</span>
@@ -59,11 +65,11 @@ export default function TagView({ id }: { id?: number }) {
                         </span> {Terminology.subscription.namePlural}
                     </h5>
                     <hr/>
-                    { data.subscriptions?.length ?
+                    { subscriptions?.length ?
                         <>
                             <p className="color-muted">This tag is assigned to the following {Terminology.subscription.namePlural}:</p>
                             <div className="link-list mt-05">
-                            { data.subscriptions.map((s, i) => (
+                            { subscriptions.map((s, i) => (
                                 // @ts-ignore
                                 <SubscriptionLink key={i} request={s} href={"/requests/" + s.id}/>
                             ))}
@@ -71,13 +77,16 @@ export default function TagView({ id }: { id?: number }) {
                         </> :
                         <>
                             <p className="color-brand-2">This tag is not assigned with any {Terminology.subscription.namePlural}</p>
-                            <br/>
-                            <Link to="/requests" className="link">Browse all {Terminology.subscription.namePlural}</Link>
+                            { !HIDE_LOCAL && <>
+                                <br/>
+                                <Link to="/requests" className="link">Browse all {Terminology.subscription.namePlural}</Link>
+                            </> }
                         </>
                         
                     }
                 </div>
             </div>
         </>
+        }
     })
 }
