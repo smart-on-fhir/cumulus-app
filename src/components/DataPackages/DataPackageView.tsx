@@ -312,9 +312,16 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
 }
 
 function PackageSubscriptionsList({ pkg }: { pkg: DataPackage }) {
+    const prefix = pkg.study + "__" + pkg.name
     return (
-        <Prefetch path={`/api/requests?where=dataURL:startsWith:${pkg.study}__${pkg.name}`}>
-            { (data: app.Subscription[]) => {
+        <Prefetch path={`/api/requests?where=dataURL:startsWith:${prefix}`}>
+            { (all: app.Subscription[]) => {
+
+                // Data slices of any version of this package. The query is
+                // broader: "_" is a wildcard in LIKE, and count_x also starts
+                // count_x_month. Without the version, the id must be exact.
+                const data = all.filter(s => s.dataURL?.slice(0, s.dataURL.lastIndexOf("__")) === prefix)
+
                 if (!data.length) {
                     return <div className="color-muted mt-05">No {Terminology.subscription.namePlural} have been created from this package.</div>
                 }
