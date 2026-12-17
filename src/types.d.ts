@@ -57,7 +57,7 @@ export declare module app {
         createdAt     : string
         creator      ?: Pick<User, "id" | "email">
         graphs       ?: View[]//Pick<View, "id" | "name" | "description" | "subscriptionId">[]
-        subscriptions?: Pick<Subscription, "id" | "name" | "description" | "completed">[]
+        subscriptions?: Pick<Subscription, "id" | "name" | "description" | "completed" | "dataURL">[]
     }
 
     interface Permission {
@@ -279,7 +279,7 @@ export declare module app {
 
         distinct_values_count?: number
 
-        meta?: any
+        details?: string
 
     }
 

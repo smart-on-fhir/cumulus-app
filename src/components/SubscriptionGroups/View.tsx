@@ -28,7 +28,7 @@ export default function SubscriptionGroupView({ id }: { id?: number })
         canUpdate,
         id,
         renderView : data => <>
-            { data.description ? <Markdown>{ data.description }</Markdown> : <span className="color-muted">No description provided</span> }
+            { data.description ? <div className="color-soft"><Markdown>{ data.description }</Markdown></div> : <span className="color-muted">No description provided</span> }
             <div className="mt-2 row gap wrap">
                 <div className="col col-4 responsive">
                     <div className="row gap mt-2">

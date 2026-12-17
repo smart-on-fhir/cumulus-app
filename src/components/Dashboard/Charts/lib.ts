@@ -330,13 +330,27 @@ function compareNumbers(a: number, b: number) {
     return fa && fb ? a - b : fa ? -1 : fb ? 1 : 0
 }
 
+// One collator for all comparisons: localeCompare with options creates a new
+// one on every call, which is slow for axes with thousands of ticks
+const categoryCollator = new Intl.Collator(undefined, { numeric: true })
+
 // Category values can be numbers sent as strings, or ranges like "<1" and
 // ">=5", so they are compared by their numeric value when they have one
 export function compareCategories(a: string, b: string) {
     if (parseDuration(a) && parseDuration(b)) {
         return compareDurations(a, b)
     }
-    return String(a).localeCompare(String(b), undefined, { numeric: true })
+    return categoryCollator.compare(String(a), String(b))
+}
+
+// Sorts like compareCategories, but checks each value for a duration only
+// once. The axis is sorted again on every change, like each offset step.
+function sortCategories(values: string[]) {
+    const isDuration = new Map(values.map(v => [v, !!parseDuration(v)]))
+    return values.sort((a, b) => isDuration.get(a) && isDuration.get(b) ?
+        compareDurations(a, b) :
+        categoryCollator.compare(String(a), String(b))
+    )
 }
 
 // Build a set of unique X-axis ticks. We need that for our custom
@@ -408,7 +422,7 @@ function getXAxis({
         arr.sort((a, b) => compareNumbers(+new Date(a), +new Date(b)))
     }
     else {
-        arr.sort(compareCategories)
+        sortCategories(arr)
         if (col === "y") {
             // Stable, so equal counts stay in the order of their names
             arr.sort((a, b) => {

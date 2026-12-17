@@ -21,21 +21,60 @@ export interface Metadata {
     }
 }
 
+/**
+ * The little that is known about every study from /data-packages alone: its ID
+ * and a label made from it (see getStudyLabels). For lists of all studies, like
+ * the navigation tree or the subscription form, which shouldn't need the
+ * studies endpoint. Not every study is in /studies yet, but every study with
+ * data has packages.
+ */
+export interface StudyLabel {
+    id: string
+    label: string
+}
+
+/**
+ * A study as described by the studies endpoint. The same as StudyLabel for
+ * now, but kept separate on purpose: it is meant to grow as /studies returns
+ * more (periods, owner...), while StudyLabel stays this small.
+ */
 export interface Study {
     id: string
     label: string
     // periods: Record<string, StudyPeriod>
 }
 
+/** One version of a study in /studies, as the aggregator sends it */
 export interface StudyMetadata {
     study_prefix        : string // example: "core"
     description        ?: string
     study_owner        ?: string // example: "boston_childrens"
     study_owner_display?: string // example: "Boston Childrens"
+
+    /** By `<study>__<table>__<version>`, or `<study>__<table>` (older aggregators) */
     tables             ?: Record<string, {
         description?: string
-        columns     : Record<string, { type: string, distinct_values_count?: number }>
+        columns    ?: Record<string, {
+            type: string,
+            distinct_values_count?: number
+            description?: string
+            details?: string
+            name?: string
+            display?: string
+        }>
     }>
+
+    /**
+     * Not used yet, and its format isn't settled on the aggregator side, so
+     * this type may be out of date. Only some studies have it.
+     */
+    data_dictionary?: {
+        name       : string
+        display    : string
+        description: string
+        details    : string // can be empty
+        type       : string // data type
+    }[]
 }
 
 export interface StudyPeriod {
@@ -63,13 +102,18 @@ export interface DataPackage {
     site                      ?: string
 }
 
+/** A column as the backend sends it (DataPackageColumn in backend/routes/aggregator.ts) */
 export interface DataPackageColumn {
     name: string
     dataType: app.supportedDataType
     type: string
     label: string
     description: string
+    details: string
     distinct_values_count?: number
+
+    /** False if the backend guessed and checked the type itself */
+    typeTrusted?: boolean
 }
 
 export interface Site {
@@ -141,6 +185,15 @@ export function getTableName(pkg: Pick<DataPackage, "name" | "site" | "type">) {
     return pkg.type === "flat" && pkg.site && pkg.name.endsWith(suffix) ?
         pkg.name.slice(0, -suffix.length) :
         pkg.name
+}
+
+/**
+ * The package's table in a study version's metadata. Tables are keyed
+ * `<study>__<table>__<version>`, or `<study>__<table>` by older aggregators.
+ */
+export function getStudyTable(study: StudyMetadata, pkg: Pick<DataPackage, "study" | "name" | "site" | "type">, version: string) {
+    const table = pkg.study + "__" + getTableName(pkg)
+    return study.tables?.[table + "__" + version] || study.tables?.[table]
 }
 
 class Aggregator
@@ -229,12 +282,24 @@ class Aggregator
         })
     }
 
+    /**
+     * @returns Study metadata keyed by study ID and version. Only some studies
+     * are in it, so use getStudyLabels to list them all.
+     */
+    public async getStudies(): Promise<Record<string, Record<string, StudyMetadata>>> {
+        return await this.fetch("/api/aggregator/studies")
+    }
+
     public async getStudyPeriods(studyId: string): Promise<StudyPeriod[]> {
         const all = await this.getAllStudyPeriods()
         return all.filter(p => p.study === studyId)
     }
 
-    public async getStudies(): Promise<Study[]> {
+    /**
+     * Every study that has packages, from /data-packages only, so lists of
+     * studies don't depend on the incomplete studies endpoint (see StudyLabel)
+     */
+    public async getStudyLabels(): Promise<StudyLabel[]> {
         const data = await this.getPackages()
         return data.reduce((prev, cur) => {
             if (!prev.find(s => s.id === cur.study)) {
@@ -244,7 +309,29 @@ class Aggregator
                 })
             }
             return prev;
-        }, [] as Study[])
+        }, [] as StudyLabel[])
+    }
+
+    /**
+     * @returns All versions of the study, or the one version asked for.
+     * Rejects if the aggregator has no metadata for them (most studies, yet).
+     */
+    public async getStudy(studyId: string): Promise<Record<string, StudyMetadata>>
+    public async getStudy(studyId: string, version: string): Promise<StudyMetadata>
+    public async getStudy(studyId: string, version?: string): Promise<StudyMetadata | Record<string, StudyMetadata>> {
+        const studies = await this.getStudies()
+        const study = studies[studyId]
+        if (!study) {
+            throw new AggregatorError(`Study not found: ${studyId}`)
+        }
+        if (version !== undefined) {
+            const metadata = study[version]
+            if (!metadata) {
+                throw new AggregatorError(`Study version not found: ${studyId} ${version}`)
+            }
+            return metadata
+        }
+        return study
     }
 
     /**
@@ -255,13 +342,13 @@ class Aggregator
     private async getDescription(
         studyId: string,
         version: string | undefined,
-        pick: (study: StudyMetadata) => string | undefined
+        pick: (study: StudyMetadata, version: string) => string | undefined
     ): Promise<string | undefined> {
-        const studies: Record<string, Record<string, StudyMetadata>> = await this.fetch("/api/aggregator/studies")
-        const versions = studies[studyId] || {}
-        const described = Object.keys(versions).filter(v => pick(versions[v])).sort()
+        // Most studies aren't in /studies yet: no versions, so no description
+        const versions = (await this.getStudies())[studyId] || {}
+        const described = Object.keys(versions).filter(v => pick(versions[v], v)).sort()
         const match = version && described.includes(version) ? version : described.pop()
-        return match ? pick(versions[match])!.trim() : undefined
+        return match ? pick(versions[match], match)!.trim() : undefined
     }
 
     public getStudyDescription(studyId: string, version?: string) {
@@ -272,7 +359,7 @@ class Aggregator
      * Packages are described by the study table they come from
      */
     public getPackageDescription(pkg: DataPackage) {
-        return this.getDescription(pkg.study, pkg.version, study => study.tables?.[pkg.study + "__" + getTableName(pkg)]?.description)
+        return this.getDescription(pkg.study, pkg.version, (study, version) => getStudyTable(study, pkg, version)?.description)
     }
 
     public async getStudyVersions(studyId: string): Promise<string[]> {

@@ -99,10 +99,16 @@ export function fitsDataType(dataType: string, values: unknown[]): boolean {
     return seen > 0
 }
 
-/** Columns whose name suggests a type other than the one already assigned. */
+/**
+ * Columns whose name suggests a type other than the one already assigned.
+ * Types the aggregator vouches for (typeTrusted) are kept as they are.
+ */
 export function guessedOverrides(columns: Record<string, DataPackageColumn>): Record<string, string> {
     const out: Record<string, string> = {}
     for (const [name, col] of Object.entries(columns)) {
+        if (col.typeTrusted) {
+            continue
+        }
         const guess = guessDataType(name)
         if (guess && guess !== col.dataType) {
             out[name] = guess
@@ -148,7 +154,10 @@ const verified = new Map<string, Promise<Record<string, string>>>()
 /**
  * Applies the name-based guesses that the package's own data confirms. The data
  * is only fetched when some guess actually needs checking. If it can't be
- * loaded or the package total exceeds the limit, unverified types are unchanged.
+ * loaded, unverified types are unchanged. If the package total exceeds the
+ * limit, the data isn't loaded and the guesses are applied unchecked: the
+ * total is a poor proxy for the number of rows, and the packages it skips are
+ * mostly large core counts whose names can be trusted.
  */
 export async function verifyColumnTypes(pkg: DataPackage): Promise<DataPackage> {
     const guesses = guessedOverrides(pkg.columns)
@@ -163,9 +172,11 @@ export async function verifyColumnTypes(pkg: DataPackage): Promise<DataPackage> 
         const needsData = Object.values(guesses).some(dataType => dataType !== "string")
         const tooLarge = pkg.total > MAX_VERIFICATION_TOTAL
         if (needsData && tooLarge) {
-            console.warn(`Skipping column type verification for ${pkg.id}: package total exceeds ${MAX_VERIFICATION_TOTAL}`)
+            console.warn(`Applying unverified column types for ${pkg.id}: package total exceeds ${MAX_VERIFICATION_TOTAL}`)
+            pending = Promise.resolve(guesses)
+        } else {
+            pending = (needsData ? loadRows(pkg) : Promise.resolve([])).then(rows => confirmedOverrides(guesses, rows))
         }
-        pending = (needsData && !tooLarge ? loadRows(pkg) : Promise.resolve([])).then(rows => confirmedOverrides(guesses, rows))
         verified.set(pkg.id, pending)
     }
 

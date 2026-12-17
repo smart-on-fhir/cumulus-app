@@ -1,157 +1,56 @@
-import { useCallback, useState } from "react"
-import { app }                   from "../../types"
-import { humanizeColumnName }    from "../../utils"
-import { useBackend }            from "../../hooks"
-import { request }               from "../../backend"
-import Loader                    from "../generic/Loader"
-import { AlertError }            from "../generic/Alert"
+import { useState } from "react"
+import { app }      from "../../types"
+import Markdown     from "../generic/Markdown"
 
 
-export default function ColumnsTable({ cols }: { cols?: app.SubscriptionDataColumn[] })
+/** `total` is the package total, shown next to the count column */
+export default function ColumnsTable({ cols, total }: { cols?: app.SubscriptionDataColumn[], total?: number })
 {
-    const {
-        loading: loadingLibrary,
-        error  : loadingLibraryError,
-        result : library
-    } = useBackend(
-        useCallback(async () => {
-            return await request(`${VITE_APP_PREFIX ? "/" + VITE_APP_PREFIX : ""}/cumulus_library_columns.json`)
-        }, []),
-        true
-    );
-
     if (!cols?.length) {
         return <p className="col col-10 color-muted">No data available yet</p>
     }
-
-    if (loadingLibrary) {
-        return <Loader msg="Loading columns library..." />
-    }
-
-    if (loadingLibraryError) {
-        return <AlertError>{ loadingLibraryError + "" }</AlertError>
-    }
-
-    const hasDistinctCount = cols.some(c => c.distinct_values_count !== undefined)
-
-    return (
-        <table className="columns-table">
-            <tbody>
-                <tr>
-                    <th className="color-muted">Variable Name</th>
-                    <th className="color-muted">Description</th>
-                    <th className="color-muted right">
-                        { hasDistinctCount ? <>Distinct&nbsp;Count</> : "" }
-                    </th>
-                </tr>
-                { cols.map((col, i) => <ColumnsTableItem key={i} col={{
-                    meta: library[col.name],
-                    ...col
-                }}/>) }
-            </tbody>
-        </table>
-    )
+    return cols.map(col => <ColumnsTableItem key={col.name} col={col} total={col.name === "cnt" ? total : undefined} />)
 }
 
-function ColumnsTableItem({ col }: { col: app.SubscriptionDataColumn })
+function ColumnsTableItem({ col, total }: { col: app.SubscriptionDataColumn, total?: number })
 {
     const [open, setOpen] = useState(false);
 
+    const description = col.description && col.description.toLowerCase() !== col.label.toLowerCase() ?
+        col.description :
+        "";
+
     return (
-        <>
-            <tr>
-                <td className="col-name" onClick={() => setOpen(!open)}>
-                    <span className="arrow">{ open ? "▿" : "▹" }</span>{ humanizeColumnName(col.name) }
-                </td>
-                <td className="col-description">{ col.description || col.meta?.display || "No description provided" }</td>
-                <td className="col-description right">{ col.distinct_values_count || "" }</td>
-            </tr>
-            { open && <tr>
-                <td colSpan={3} className="col-details">
-                        { col.meta?.datatype && <div>
-                            <label>FHIR Type:</label> { col.meta.datatype }
-                        </div>}
-                        <div>
-                            <label>Data Type:</label> <span className={col.dataType}>
-                                { col.dataType }
-                            </span>
-                        </div>
-                        { col.meta?.system && <div>
-                            <label>System:</label> { col.meta.system }
-                        </div>}
-                        { col.meta?.values && <div>
-                            <label>Values:</label> <CoddingValuesTable values={col.meta.values} />
+        <div className="row">
+            <div className="col-auto center pt-05 pb-05 pr-05 pointer" style={{ width: "2rem", alignSelf: "flex-start" }} onClick={() => setOpen(!open)}>
+                <span className="arrow color-muted">{ open ? "▿" : "▹" }</span>
+            </div>
+            <div className="col pb-05 pt-05" style={{ borderBottom: "1px solid #8882", gap: "0.25rem" }}>
+                <div className="row wrap space-between middle pointer" onClick={() => setOpen(!open)}>
+                    <div className="fw-600 mr-1 ellipsis color-blue-dark col-auto">{ col.label }</div>
+                    { total !== undefined && <div className="col-auto small color-muted">total: { Number(total).toLocaleString() }</div> }
+                    { col.distinct_values_count > 0 && <div className="col-auto">
+                        <div className="color-soft badge bg-brand-2" data-tooltip={ col.distinct_values_count  + " distinct values" }>{ col.distinct_values_count }</div>
+                    </div> }
+                    <div className="col" />
+                    { description && !open && <div className="col-auto color-muted">{ description }</div> }
+                </div>
+                { open && <div className="row mb-1">
+                    <div className="col" style={{ gap: "0.5rem" }}>
+                        { description && <div className="col-auto color-soft">{ description }</div> }
+                        { col.details && <div className="color-soft"><Markdown>{ col.details }</Markdown></div> }
+                        { (col.type || col.dataType) && <div className="row flex-wrap" style={{ gap: "3rem" }}>
+                            { col.type && <div>
+                                <span className="color-soft">Server data type:</span>  <span className={col.type}>{ col.type }</span>
+                            </div> }
+                            { col.dataType && col.dataType !== col.type && <div>
+                                <span className="color-soft">Dashboard data type:</span> <span className={col.dataType}>{ col.dataType }</span>
+                            </div> }
                         </div> }
-                </td>
-            </tr> }
-        </>
+                    </div>
+                </div> }
+            </div>
+        </div>
     )
 }
 
-interface CoddingValue {
-    code   : string
-    display: string
-    system?: string
-}
-
-function CoddingValuesTable({
-    values
-}: {
-    values: CoddingValue | CoddingValue[]
-})
-{
-    if (!Array.isArray(values)) {
-        return <CoddingValueTable value={values} />
-    }
-
-    const limit = 10;
-    const remainder = Math.max(values.length - limit, 0);
-    const rows = remainder ? values.slice(0, limit) : values;
-    return (
-        <table className="nowrap" style={{ tableLayout: "fixed", maxWidth: "-webkit-fill-available" }}>
-            <tbody>
-                <tr className="color-muted">
-                    <th>Code</th>
-                    <th>Display</th>
-                    <th>{ rows.some(v => !!v.system) && "System" }</th>
-                </tr>
-                { rows.map((x, i) => (
-                    <tr key={i}>
-                        <td className="color-green nowrap"><b>{ x.code }</b></td>
-                        <td><div className="ellipsis">{ x.display }</div></td>
-                        <td>{ x.system && <a href={x.system} target="_blank" rel="noreferrer noopener" className="link">{x.system.split("/").pop()}</a> }</td>
-                    </tr>
-                )) }
-                { remainder > 0 && <tr>
-                    <td colSpan={3}>
-                        <hr style={{ height: 1 }} />
-                        <div className="color-muted">{remainder} more values not shown...</div>
-                    </td>
-                </tr>}
-            </tbody>
-        </table>
-    )
-}
-
-function CoddingValueTable({ value }: { value: CoddingValue })
-{
-    return (
-        <table className="nowrap">
-            <tbody>
-                <tr className="color-muted">
-                    <th>Code</th>
-                    <th>Display</th>
-                    <th>{ !!value.system && "System" }</th>
-                </tr>
-                <tr>
-                    <td className="color-green nowrap"><b>{ value.code }</b></td>
-                    <td>{ value.display }</td>
-                    <td>{
-                        value.system &&
-                        <a href={value.system} target="_blank" rel="noreferrer noopener" className="link">{value.system.split("/").pop()}</a>
-                    }</td>
-                </tr>
-            </tbody>
-        </table>
-    )
-}

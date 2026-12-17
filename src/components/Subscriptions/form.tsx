@@ -15,7 +15,7 @@ import { app }                from "../../types"
 import { humanizeColumnName } from "../../utils"
 import { useBackend }         from "../../hooks"
 import aggregator             from "../../Aggregator"
-import { DataPackage, Study } from "../../Aggregator"
+import { DataPackage, StudyLabel } from "../../Aggregator"
 import Terminology            from "../../Terminology"
 import "./form.scss"
 
@@ -204,9 +204,6 @@ export default function SubscriptionForm({
                     cols={ record.metadata!.cols }
                     onChange={ cols => {
                         const metadata = { ...record.metadata, cols }
-                        
-                        // @ts-ignore
-                        metadata.cols.forEach(col => { delete col.meta; })
 
                         // @ts-ignore
                         onChange({ ...record, metadata })
@@ -245,10 +242,10 @@ function DataSourceSelector({
     const dataUrl = subscription.dataURL || ""
     const [_study, _pkg, _version] = dataUrl.split("__")
 
-    const { loading, error, result } = useBackend<{ dataPackages: DataPackage[], studies: Study[] }>(
+    const { loading, error, result } = useBackend<{ dataPackages: DataPackage[], studies: StudyLabel[] }>(
         useCallback(async () => {
             await aggregator.initialize()
-            return aggregator.getStudies()
+            return aggregator.getStudyLabels()
                 .then(studies => ({ dataPackages: aggregator.packages, studies }))
         }, []),
         true

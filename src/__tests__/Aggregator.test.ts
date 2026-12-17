@@ -9,7 +9,8 @@ vi.mock("../backend", () => ({
                     study_prefix: "core",
                     description : "Old core",
                     tables: {
-                        core__count_old: { description: "Old table", columns: {} }
+                        core__count_old: { description: "Old table", columns: {} },
+                        core__count_new__004: { description: "New table 004" }
                     }
                 },
                 "005": {
@@ -18,7 +19,8 @@ vi.mock("../backend", () => ({
                     tables: {
                         core__count_x  : { description: "Count X"  , columns: {} },
                         core__summary  : { description: "Summary"  , columns: {} },
-                        core__undefined: { columns: {} }
+                        core__undefined: { columns: {} },
+                        core__count_new__005: { description: "New table 005" }
                     }
                 }
             },
@@ -54,6 +56,12 @@ describe("Aggregator", () => {
     describe("getPackageDescription", () => {
         it ("uses the study table with the package name", async () => {
             expect(await aggregator.getPackageDescription(pkg({ name: "count_x" }))).toBe("Count X")
+        })
+
+        it ("finds tables keyed with the version (current aggregators)", async () => {
+            expect(await aggregator.getPackageDescription(pkg({ name: "count_new" }))).toBe("New table 005")
+            expect(await aggregator.getPackageDescription(pkg({ name: "count_new", version: "004" }))).toBe("New table 004")
+            expect(await aggregator.getPackageDescription(pkg({ name: "count_new", version: "003" }))).toBe("New table 005")
         })
 
         it ("uses the newest version that has the table", async () => {

@@ -47,6 +47,11 @@ function createServer(config: Config)
             // }
 
             const start = process.hrtime.bigint(); // high-res start time
+
+            // Read now: by "finish" the socket may be detached from the
+            // request (seen with CSV uploads), and req.protocol then throws
+            const baseUrl = getRequestBaseURL(req);
+
             res.on("finish", () => {
                 logger.info(
                     // {
@@ -57,7 +62,7 @@ function createServer(config: Config)
                     req.user?.email || "anonymous",
                     req.user?.role || "guest",
                     req.method,
-                    getRequestBaseURL(req),
+                    baseUrl,
                     req.originalUrl,
                     res.statusCode,
                     res.statusMessage,
@@ -115,10 +120,7 @@ function setupStaticContent(app: Application)
 
     // Don't have a favicon
     app.get("/favicon.ico", (req, res) => res.status(404).end());
-    
-    // Serve the cumulus_library_columns file (temporary)
-    app.get("/cumulus_library_columns.json", (req, res) => res.sendFile("cumulus_library_columns.json", { root: __dirname }));
-    
+
     // Serve the static content
     app.use(express.static(staticPath));
     

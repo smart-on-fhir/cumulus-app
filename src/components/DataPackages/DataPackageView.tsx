@@ -30,22 +30,39 @@ function Preload() {
     const [error  , setError  ] = useState<Error | string | null>(null)
 
     useEffect(() => {
-        // setLoading(true)
+        // Ignore the response for a package that is no longer selected
+        let current = true
+        setLoading(true)
+        setError(null)
         aggregator.getPackage(id!)
-            .then(pkg => setPkg(pkg))
-            .catch(setError)
-            .finally(() => setLoading(false));
+            .then(pkg => current && setPkg(pkg))
+            .catch(error => current && setError(error))
+            .finally(() => current && setLoading(false));
+        return () => { current = false }
     }, [id])
-
-    if (loading) {
-        return <Loader msg="Loading..." />
-    }
 
     if (error) {
         return <AlertError>{ error + "" }</AlertError>
     }
 
-    return <DataPackageView pkg={pkg} />
+    if (!pkg) {
+        return loading ? <Loader msg="Loading..." /> : null
+    }
+
+    // While switching packages, the previous one stays visible but faded
+    return (
+        <div style={{ position: "relative" }}>
+            {/* Sticky, so the spinner stays in the middle of the screen while scrolling */}
+            { loading && <div style={{ position: "absolute", inset: 0, zIndex: 1, pointerEvents: "none" }}>
+                <div className="center" style={{ position: "sticky", top: "50vh", transform: "translateY(-50%)" }}>
+                    <Loader msg="Loading..." />
+                </div>
+            </div> }
+            <div style={{ transition: "opacity 0.2s", ...(loading && { opacity: 0.4, pointerEvents: "none" }) }}>
+                <DataPackageView pkg={pkg} />
+            </div>
+        </div>
+    )
 }
 
 export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
@@ -79,6 +96,7 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
     const cols = Object.values(pkg.columns);
 
     const canCreateGraphs = user!.permissions.includes("Graphs.create") && pkg.type !== "flat"
+    const canCreateSubscriptions = user!.permissions.includes("Subscriptions.create")
 
     const humanizedPkgName = humanizeColumnName(pkg.name)
 
@@ -192,7 +210,7 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
                     </> }
                     <h5 className="mt-2">Columns</h5>
                     <hr className="mb-1" />
-                    <ColumnsTable cols={cols} />
+                    <ColumnsTable cols={cols} total={pkg.total} key={pkg.id} />
                     <h5 className="mt-2">{Terminology.subscription.namePlural}</h5>
                     <hr className="mb-1" />
                     <PackageSubscriptionsList pkg={pkg} />
@@ -273,12 +291,12 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
                         </IconItem>
 
                         {/* Create Subscription -------------------------------- */}
-                        <IconItem icon="add_circle" className="mb-1">
+                        { canCreateSubscriptions && <IconItem icon="add_circle" className="mb-1">
                             <Link className="link" to={`/requests/new?packageId=${encodeURIComponent(pkg.id)}`} state={{ dataPackage: pkg }}>
                                 Create {Terminology.subscription.nameSingular}
                             </Link>
                             <div className="color-muted small">Create a copy of this package to take advantage of additional features available in the dashboard</div>
-                        </IconItem>
+                        </IconItem> }
 
                         {/* Request Line-level Data --------------------------- */}
                         <IconItem icon="badge" className="mb-1" aria-disabled>
@@ -295,9 +313,16 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
 }
 
 function PackageSubscriptionsList({ pkg }: { pkg: DataPackage }) {
+    const prefix = pkg.study + "__" + pkg.name
     return (
-        <Prefetch path={`/api/requests?where=dataURL:startsWith:${pkg.study}__${pkg.name}`}>
-            { (data: app.Subscription[]) => {
+        <Prefetch path={`/api/requests?where=dataURL:startsWith:${prefix}`}>
+            { (all: app.Subscription[]) => {
+
+                // Data slices of any version of this package. The query is
+                // broader: "_" is a wildcard in LIKE, and count_x also starts
+                // count_x_month. Without the version, the id must be exact.
+                const data = all.filter(s => s.dataURL?.slice(0, s.dataURL.lastIndexOf("__")) === prefix)
+
                 if (!data.length) {
                     return <div className="color-muted mt-05">No {Terminology.subscription.namePlural} have been created from this package.</div>
                 }
