@@ -105,7 +105,9 @@ export default function DataPackageView({ pkg }: { pkg?: DataPackage }) {
             <title>{humanizedPkgName}</title>
             <Breadcrumbs historic links={[
                 { name: "Home"    , href: "/" },
-                { name: Terminology.dataPackage.namePlural, href: "/packages" },
+                { name: Terminology.study.namePlural, href: "/studies" },
+                { name: humanizeColumnName(pkg.study), href: "/studies/" + pkg.study },
+                { name: "Version " + pkg.version, href: "/studies/" + pkg.study + "/" + pkg.version },
                 { name: humanizedPkgName, href: "/packages/" + pkg.id },
             ]} />
             <PageHeader
